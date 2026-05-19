@@ -1,0 +1,14 @@
+services:
+  gpu-fan-controller:
+    build: .
+    container_name: gpu-fan-controller
+    restart: unless-stopped
+    runtime: nvidia
+    env_file: .env
+    environment:
+      # nvidia-smi -L
+      - NVIDIA_VISIBLE_DEVICES=${GPU_UUIDS}
+    volumes:
+      - /sys/class/hwmon:/sys/class/hwmon
+      - /var/log/gpu_fan_curve.log:/var/log/gpu_fan_curve.log
+    privileged: true
