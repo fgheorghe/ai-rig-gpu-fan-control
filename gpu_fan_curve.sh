@@ -9,8 +9,6 @@ FAN_PWM_CHANNELS="${FAN_PWM_CHANNELS:-1}"
 CURVE_TEMPS_STR="${FAN_CURVE_TEMPS:-32,36,40,50}"
 CURVE_PWM_STR="${FAN_CURVE_PWM:-0,64,160,255}"
 FAILSAFE_PWM="${FAILSAFE_PWM:-255}"
-LOG_ENABLED="${LOG_ENABLED:-true}"
-LOG_FILE="/var/log/gpu_fan_curve.log"
 
 # Parse curve arrays
 IFS=',' read -ra CURVE_TEMPS <<< "$CURVE_TEMPS_STR"
@@ -18,12 +16,12 @@ IFS=',' read -ra CURVE_PWM <<< "$CURVE_PWM_STR"
 
 # Validate curve
 if [ ${#CURVE_TEMPS[@]} -ne ${#CURVE_PWM[@]} ]; then
-    echo "$(date '+%Y-%m-%d %H:%M:%S') - FATAL: FAN_CURVE_TEMPS and FAN_CURVE_PWM must have the same number of points" >> "$LOG_FILE"
+    echo "$(date '+%Y-%m-%d %H:%M:%S') - FATAL: FAN_CURVE_TEMPS and FAN_CURVE_PWM must have the same number of points" >&2
     exit 1
 fi
 
 if [ ${#CURVE_TEMPS[@]} -lt 2 ]; then
-    echo "$(date '+%Y-%m-%d %H:%M:%S') - FATAL: Fan curve needs at least 2 points" >> "$LOG_FILE"
+    echo "$(date '+%Y-%m-%d %H:%M:%S') - FATAL: Fan curve needs at least 2 points" >&2
     exit 1
 fi
 
@@ -40,16 +38,14 @@ find_hwmon() {
 
 HWMON_BASE=$(find_hwmon)
 if [ -z "$HWMON_BASE" ]; then
-    echo "$(date '+%Y-%m-%d %H:%M:%S') - FATAL: Could not find hwmon device '$HWMON_DEVICE'" >> "$LOG_FILE"
+    echo "$(date '+%Y-%m-%d %H:%M:%S') - FATAL: Could not find hwmon device '$HWMON_DEVICE'" >&2
     exit 1
 fi
 
 # ── Functions ──────────────────────────────────────────────────
 
 log_msg() {
-    if [ "$LOG_ENABLED" = "true" ]; then
-        echo "$(date '+%Y-%m-%d %H:%M:%S') - $1" >> "$LOG_FILE"
-    fi
+    echo "$(date '+%Y-%m-%d %H:%M:%S') - $1"
 }
 
 get_max_gpu_temp() {

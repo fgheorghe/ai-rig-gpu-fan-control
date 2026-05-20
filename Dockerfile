@@ -7,5 +7,4 @@ RUN apt-get update && \
 COPY gpu_fan_curve.sh /usr/local/bin/gpu_fan_curve.sh
 RUN chmod +x /usr/local/bin/gpu_fan_curve.sh
 
-# Run every 15s via a simple loop instead of cron
-CMD ["bash", "-c", "while true; do /usr/local/bin/gpu_fan_curve.sh; sleep 15; done"]
+CMD ["bash", "-c", "while true; do /usr/local/bin/gpu_fan_curve.sh; sleep ${POLL_INTERVAL:-15}; done"]
