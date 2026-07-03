@@ -9,6 +9,7 @@ FAN_PWM_CHANNELS="${FAN_PWM_CHANNELS:-1}"
 CURVE_TEMPS_STR="${FAN_CURVE_TEMPS:-32,36,40,50}"
 CURVE_PWM_STR="${FAN_CURVE_PWM:-0,64,160,255}"
 FAILSAFE_PWM="${FAILSAFE_PWM:-255}"
+POLL_INTERVAL="${POLL_INTERVAL:-5}"
 
 # Parse curve arrays
 IFS=',' read -ra CURVE_TEMPS <<< "$CURVE_TEMPS_STR"
@@ -41,6 +42,16 @@ if [ -z "$HWMON_BASE" ]; then
     echo "$(date '+%Y-%m-%d %H:%M:%S') - FATAL: Could not find hwmon device '$HWMON_DEVICE'" >&2
     exit 1
 fi
+
+# ── Failsafe: full speed on exit ─────────────────────────────
+cleanup() {
+    echo "$(date '+%Y-%m-%d %H:%M:%S') - Cleanup: setting all channels to full speed"
+    IFS=',' read -ra CHANNELS <<< "$FAN_PWM_CHANNELS"
+    for ch in "${CHANNELS[@]}"; do
+        echo 0 > "$HWMON_BASE/pwm${ch}_enable" 2>/dev/null
+    done
+}
+trap cleanup EXIT
 
 # ── Functions ──────────────────────────────────────────────────
 
@@ -146,21 +157,21 @@ set_pwm() {
     return $failed
 }
 
-# ── Main ───────────────────────────────────────────────────────
+# ── Main loop ──────────────────────────────────────────────────
 
-max_temp=$(get_max_gpu_temp)
+log_msg "Starting fan controller: device=$HWMON_DEVICE channels=$FAN_PWM_CHANNELS interval=${POLL_INTERVAL}s"
 
-if (( max_temp < 0 )); then
-    log_msg "FAILSAFE: Could not read GPU temps, setting PWM to $FAILSAFE_PWM"
-    set_pwm $FAILSAFE_PWM
-    exit 1
-fi
+while true; do
+    max_temp=$(get_max_gpu_temp)
 
-target_pwm=$(interpolate_pwm "$max_temp")
+    if (( max_temp < 0 )); then
+        log_msg "FAILSAFE: Could not read GPU temps, setting PWM to $FAILSAFE_PWM"
+        set_pwm $FAILSAFE_PWM
+    else
+        target_pwm=$(interpolate_pwm "$max_temp")
+        set_pwm "$target_pwm"
+        log_msg "Max GPU temp: ${max_temp}°C → PWM: ${target_pwm}/255 (~$(( target_pwm * 100 / 255 ))%) [channels: $FAN_PWM_CHANNELS]"
+    fi
 
-set_pwm "$target_pwm"
-result=$?
-
-log_msg "Max GPU temp: ${max_temp}°C → PWM: ${target_pwm}/255 (~$(( target_pwm * 100 / 255 ))%) [channels: $FAN_PWM_CHANNELS]"
-
-exit $result
+    sleep "$POLL_INTERVAL"
+done
